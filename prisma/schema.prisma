@@ -1,0 +1,104 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model user {
+  id        String   @id @default(uuid())
+  username  String?  @unique
+  password  String?
+  createdAt DateTime @default(now())
+  email     String   @unique
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+// รอบลงทะเบียน: เรียนอยู่ / จบแล้ว / ยกเลิก — อนุญาตเรียนซ้ำคอร์สเดิมได้หลัง COMPLETED
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+model parentDetails {
+  id        String   @id @default(uuid())
+  name      String
+  surname   String
+  gender    Gender
+  phone     Int      @unique
+  email     String?  @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  student student[]
+}
+
+model student {
+  studentId String  @id @default(uuid())
+  name      String
+  surname   String
+  nickname  String?
+  age       Int
+  phone     Int?
+  gender    Gender
+  grade     Float?
+  school    String?
+
+  parent      parentDetails[]
+  enrollments Enrollment[]
+}
+
+model course {
+  courseId    String   @id @default(uuid())
+  name        String
+  description String?
+  totalHours  Int // จำนวนชั่วโมงทั้งหมดของคอร์สนี้ (เช่น 20 ชม.)
+  price       Float // ราคาคอร์ส
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // เชื่อมไปยังนักเรียนที่มาลงทะเบียน
+  enrollments Enrollment[]
+}
+
+// ตารางกลางสำหรับ "การลงทะเบียนเรียน" (สำคัญที่สุด)
+model Enrollment {
+  id         String   @id @default(uuid())
+  studentId  String
+  student    student  @relation(fields: [studentId], references: [studentId])
+  courseId   String
+  course     course   @relation(fields: [courseId], references: [courseId])
+  // ข้อมูลเฉพาะสำหรับการลงทะเบียนครั้งนี้
+  enrolledAt DateTime @default(now())
+  // ติดตามชั่วโมงเรียนที่ใช้ไปแล้ว
+  usedHours  Int      @default(0)
+
+  status      EnrollmentStatus @default(ACTIVE)
+  completedAt DateTime? // ตั้งเมื่อจบคอร์ส (หรือยกเลิกตามนโยบายของคุณ)
+
+  // เชื่อมไปยังประวัติการเช็คชื่อ
+  attendances Attendance[]
+
+  @@index([studentId, courseId, status])
+}
+
+// ตารางเก็บประวัติการเข้าเรียนแต่ละครั้ง
+model Attendance {
+  id           String     @id @default(uuid())
+  enrollmentId String
+  enrollment   Enrollment @relation(fields: [enrollmentId], references: [id])
+  date         DateTime   @default(now())
+  hoursSpent   Int        @default(1) // มาเรียนครั้งนี้ใช้ไปกี่ชั่วโมง
+  note         String? // บันทึกเพิ่มเติม เช่น "มาสาย" หรือ "เรียนบทที่ 1"
+}
